@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0e3b2c">
+<title>Охота за подарками</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--pine:#0e3b2c;--pine2:#17573f;--red:#d62839;--gold:#f4c34d;--snow:#fffaf2;--pan:rgba(8,28,20,.74)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(120% 80% at 50% 20%,var(--pine2),var(--pine) 70%);color:var(--snow);font:16px/1.45 Rubik,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body.ar{background:transparent}
+[hidden]{display:none!important}
+button,.btn{font:inherit;color:inherit;border:0;border-radius:16px;min-height:48px;padding:0 18px;background:var(--pan);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+button:active,.btn:active{transform:scale(.97)}
+button:focus-visible,.btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.45}
+.big{background:var(--red);font-weight:800;font-size:18px;min-height:58px;box-shadow:0 6px 20px rgba(214,40,57,.35)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<style>
+#c,#snow{position:fixed;inset:0;width:100%;height:100%;display:block}
+#snow{pointer-events:none}
+.scr{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 16px)}
+#menu{justify-content:flex-end;gap:12px;text-align:center}
+#menu h1{font-size:40px;line-height:1.05;margin:0;font-weight:800}
+#menu h1 span{color:var(--gold)}
+#menu p{margin:0 auto;max-width:370px;color:#d9eadf}
+#menu .note{font-size:14px;color:#b9d3c4}
+</style>
+<canvas id="snow"></canvas>
+<canvas id="c"></canvas>
+<section id="menu" class="scr">
+  <h1>Охота за<br><span>подарками</span></h1>
+  <p>Сначала включается камера: ходи по квартире и расставляй подарки. Когда всё готово, нажми «Готово — играем!» и отдай телефон детям. Подарок засчитывается, когда по нему нажали пальцем.</p>
+  <button id="start" class="big">Начать</button>
+  <a id="clip" class="btn big" hidden>Открыть AR на iPhone</a>
+  <p id="note" class="note">Не выходи из камеры, пока игра не закончится: если её закрыть, подарки пропадут.</p>
+</section>
+
+<style>
+#ui{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 14px);touch-action:none}
+.top{display:flex;align-items:center;gap:8px}
+#mtitle{font-weight:800;font-size:20px;flex:1;text-shadow:0 2px 8px rgba(0,0,0,.55)}
+.chip{background:var(--pan);border-radius:99px;padding:8px 13px;font-size:14px;font-weight:700;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.chip b{color:var(--gold)}
+#tip{align-self:center;margin-top:10px;max-width:340px;text-align:center;background:var(--pan);border-radius:14px;padding:9px 14px;font-size:15px;transition:opacity .4s;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+#tip.off{opacity:0}
+.bottom{display:flex;flex-direction:column;gap:10px}
+#gifts{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px}
+#gifts::-webkit-scrollbar{display:none}
+.g{flex:none;scroll-snap-align:start;width:80px;height:96px;padding:4px;flex-direction:column;font-size:12px;font-weight:700}
+.g img{width:62px;height:62px;pointer-events:none}
+.g[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--gold);background:rgba(244,195,77,.22)}
+.acts{display:flex;gap:10px}.acts .big{flex:1}
+#go{background:var(--gold);color:var(--pine);font-weight:800}
+#heat{background:var(--pan);border-radius:18px;padding:12px 14px;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+#heatTxt{font-weight:800;font-size:20px;text-align:center;margin-bottom:8px}
+.bar{height:12px;border-radius:99px;background:rgba(255,255,255,.15);overflow:hidden}
+#heatFill{height:100%;width:0;border-radius:99px;transition:width .25s,background .25s}
+#toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:rgba(8,28,20,.9);border-radius:18px;padding:14px 18px;max-width:320px;text-align:center;font-weight:700;pointer-events:none;transition:opacity .3s;opacity:0}
+#toast.on{opacity:1}
+#win{position:fixed;inset:0;overflow-y:auto;display:flex;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 16px);background:rgba(10,40,28,.45)}
+.card{margin:auto;flex:none;width:min(100%,420px);background:var(--snow);color:#2a1d1d;border-radius:26px;padding:26px 22px 20px;box-shadow:0 20px 60px rgba(0,0,0,.45);text-align:center;animation:pop .7s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.6) translateY(40px);opacity:0}}
+.card h2{font-size:30px;line-height:1.08;margin:6px 0 14px;color:var(--red);font-weight:800}
+.card p{margin:0 0 12px;font-size:17px;line-height:1.5;text-align:start}
+.card .sign{font-weight:800;font-size:20px;text-align:end;color:var(--pine);margin-top:6px}
+.card .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.card .row button{flex:1 1 130px;background:var(--pine);color:var(--snow);font-size:16px;white-space:nowrap}
+.card .row .again{background:var(--red)}
+.heart{width:58px;height:52px;animation:beat 1.2s infinite}
+@keyframes beat{50%{transform:scale(1.15)}}
+</style>
+<div id="ui" hidden>
+  <div>
+    <div class="top"><button id="exit">Выйти</button><div id="mtitle">Прячем</div><div class="chip" id="count"></div></div>
+    <div style="display:flex;justify-content:center"><div id="tip"></div></div>
+  </div>
+  <div class="bottom">
+    <div id="hidebar" class="bottom">
+      <div id="gifts" role="toolbar" aria-label="Подарки"></div>
+      <div class="acts"><button id="undo">Убрать</button><button id="place" class="big">Спрятать здесь</button></div>
+      <button id="go" disabled>Готово — играем!</button>
+    </div>
+    <div id="playbar" class="bottom" hidden>
+      <div id="heat"><div id="heatTxt">Ищи подарки</div><div class="bar"><div id="heatFill"></div></div></div>
+      <button id="hintBtn">Подсказка</button>
+    </div>
+  </div>
+  <div id="toast"></div>
+  <div id="win" hidden>
+    <div class="card">
+      <svg class="heart" viewBox="0 0 58 52"><path d="M29 50 C4 32 0 20 4 11 C9 0 24 0 29 12 C34 0 49 0 54 11 C58 20 54 32 29 50Z" fill="#d62839"/></svg>
+      <h2>С Рождеством, Роберт и Анюта!</h2>
+      <p>Вы нашли все подарки! А свой самый главный подарок я нашёл уже давно — это вы.</p>
+      <p>Вы самое драгоценное, что есть в моей жизни. Только вы наполняете её смыслом. Ради вас стоит просыпаться каждое утро — ради ваших улыбок, вашего смеха, ваших объятий и ваших вопросов обо всём на свете.</p>
+      <p>Я очень-очень сильно вас люблю. Больше всех звёзд на небе и всех подарков на земле. И буду любить всегда — что бы ни случилось и где бы вы ни были.</p>
+      <p>Пусть Рождество принесёт вам радость, тепло и немного волшебства. А я всегда буду рядом.</p>
+      <div class="sign">Ваш папа</div>
+      <div class="row"><button id="again" class="again">Играть ещё раз</button><button id="rehide">Спрятать заново</button></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {XREstimatedLight} from 'three/addons/webxr/XREstimatedLight.js';
+{
+const $=id=>document.getElementById(id),W=Math.PI*2;
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- текстуры обёрточной бумаги ---------- */
+function tex(draw){const S=256,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');draw(x,S);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t}
+function grain(x,S,a){const id=x.getImageData(0,0,S,S),d=id.data;for(let i=0;i<d.length;i+=4){const n=(Math.random()-.5)*255*a;d[i]+=n;d[i+1]+=n;d[i+2]+=n}x.putImageData(id,0,0)}
+function star(x,cx,cy,r1,r2){x.beginPath();for(let i=0;i<10;i++){const r=i%2?r2:r1,a=i*Math.PI/5-Math.PI/2;x.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r)}x.closePath();x.fill()}
+function flake(x,cx,cy,r){x.save();x.translate(cx,cy);x.lineCap='round';for(let i=0;i<6;i++){x.rotate(Math.PI/3);x.beginPath();x.moveTo(0,0);x.lineTo(0,-r);x.moveTo(0,-r*.55);x.lineTo(-r*.25,-r*.82);x.moveTo(0,-r*.55);x.lineTo(r*.25,-r*.82);x.stroke()}x.restore()}
+function heart(x,cx,cy,s){x.beginPath();x.moveTo(cx,cy+s*.4);x.bezierCurveTo(cx-s*.95,cy-s*.2,cx-s*.4,cy-s*.95,cx,cy-s*.4);x.bezierCurveTo(cx+s*.4,cy-s*.95,cx+s*.95,cy-s*.2,cx,cy+s*.4);x.fill()}
+function fir(x,cx,cy,s){x.beginPath();x.moveTo(cx,cy-s);x.lineTo(cx+s*.62,cy+s*.5);x.lineTo(cx-s*.62,cy+s*.5);x.closePath();x.fill();x.fillRect(cx-s*.1,cy+s*.5,s*.2,s*.26)}
+function stripes(x,S,a,b,p,diag){x.fillStyle=a;x.fillRect(0,0,S,S);x.fillStyle=b;
+  if(diag){for(let k=-S;k<2*S;k+=p){x.beginPath();x.moveTo(k,0);x.lineTo(k+p/2,0);x.lineTo(k+p/2-S,S);x.lineTo(k-S,S);x.closePath();x.fill()}}
+  else for(let k=0;k<S;k+=p)x.fillRect(k,0,p/2,S)}
+const GIFTS=[
+  {name:'Звёзды',shape:[.32,.3,.32],rib:'#f4c34d',ribM:.6,ribR:.3,paper:tex((x,S)=>{x.fillStyle='#c8102e';x.fillRect(0,0,S,S);x.fillStyle='#f4c34d';star(x,64,64,30,13);star(x,192,192,30,13);x.fillStyle='rgba(255,236,180,.85)';star(x,192,62,11,4.5);star(x,62,192,11,4.5);grain(x,S,.06)})},
+  {name:'Клетка',shape:[.26,.42,.26],rib:'#c8102e',ribM:.15,ribR:.35,paper:tex((x,S)=>{x.fillStyle='#1d6b3a';x.fillRect(0,0,S,S);x.fillStyle='rgba(200,16,46,.78)';x.fillRect(0,96,S,64);x.fillRect(96,0,64,S);x.fillStyle='rgba(0,0,0,.28)';x.fillRect(0,36,S,18);x.fillRect(36,0,18,S);x.fillStyle='rgba(255,214,90,.7)';x.fillRect(0,206,S,5);x.fillRect(206,0,5,S);grain(x,S,.05)})},
+  {name:'Снежинки',shape:[.42,.16,.32],rib:'#e3e7ef',ribM:.75,ribR:.25,paper:tex((x,S)=>{x.fillStyle='#173a73';x.fillRect(0,0,S,S);x.strokeStyle='#eef4ff';x.lineWidth=5;flake(x,64,64,34);flake(x,192,192,34);x.lineWidth=3;flake(x,192,62,14);flake(x,62,192,14);grain(x,S,.05)})},
+  {name:'Горошек',shape:'round',rib:'#d62839',ribM:.15,ribR:.32,paper:tex((x,S)=>{x.fillStyle='#fbf7f0';x.fillRect(0,0,S,S);x.fillStyle='#d62839';for(const[a,b]of[[32,32],[160,32],[96,96],[224,96],[32,160],[160,160],[96,224],[224,224]]){x.beginPath();x.arc(a,b,15,0,W);x.fill()}grain(x,S,.04)})},
+  {name:'Золото',shape:[.22,.22,.22],rib:'#8b0f1f',ribM:.2,ribR:.3,metal:.55,rough:.32,paper:tex((x,S)=>{stripes(x,S,'#e6b53c','#c9922a',64,true);grain(x,S,.05)})},
+  {name:'Сердечки',shape:[.3,.26,.3],rib:'#ffffff',ribM:.3,ribR:.3,paper:tex((x,S)=>{x.fillStyle='#f39bbf';x.fillRect(0,0,S,S);x.fillStyle='#fff3f8';heart(x,64,70,40);heart(x,192,198,40);x.fillStyle='#e0447f';heart(x,190,66,18);heart(x,64,194,18);grain(x,S,.04)})},
+  {name:'Леденец',shape:[.22,.36,.22],rib:'#f4c34d',ribM:.6,ribR:.3,paper:tex((x,S)=>{stripes(x,S,'#fbf7f0','#7a3fb0',32,true);grain(x,S,.04)})},
+  {name:'Крафт',shape:[.38,.2,.3],rib:'#b3202c',ribM:0,ribR:.75,rough:.85,paper:tex((x,S)=>{x.fillStyle='#c49a6c';x.fillRect(0,0,S,S);grain(x,S,.16);x.fillStyle='#1f5a3a';fir(x,64,64,34);fir(x,192,192,34);x.fillStyle='#fffaf2';for(const[a,b]of[[190,50],[210,90],[40,170],[90,220],[128,128]]){x.beginPath();x.arc(a,b,4,0,W);x.fill()}})}
+];
+
+/* ---------- сборка подарка ---------- */
+const TILE=.14,matCache={};
+function paper(gi,u,v){const k=gi+':'+u.toFixed(3)+':'+v.toFixed(3);if(matCache[k])return matCache[k];
+  const g=GIFTS[gi],t=g.paper.clone();t.needsUpdate=true;t.repeat.set(u/TILE,v/TILE);
+  return matCache[k]=new THREE.MeshStandardMaterial({map:t,roughness:g.rough??.55,metalness:g.metal??0})}
+const boxMats=(gi,w,h,d)=>{const a=paper(gi,d,h),b=paper(gi,w,d),c=paper(gi,w,h);return[a,a,b,b,c,c]};
+let shadowTex=null;
+function contact(){if(!shadowTex){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),gr=x.createRadialGradient(32,32,2,32,32,32);gr.addColorStop(0,'rgba(0,0,0,.55)');gr.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gr;x.fillRect(0,0,64,64);shadowTex=new THREE.CanvasTexture(c)}
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.y=.002;return m}
+function makeGift(gi){
+  const g=GIFTS[gi],G=new THREE.Group(),rib=new THREE.MeshStandardMaterial({color:g.rib,roughness:g.ribR,metalness:g.ribM});
+  const add=(geo,mat,x=0,y=0,z=0,rx=0,ry=0,rz=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);G.add(m);return m};
+  const rw=.045;let w,h,d;
+  if(g.shape==='round'){const r=.16;h=.24;w=d=2*r;
+    const side=paper(gi,W*r,h),cap=paper(gi,2*r,2*r);
+    add(new THREE.CylinderGeometry(r,r,h-.03,56),[side,cap,cap],0,(h-.03)/2);
+    add(new THREE.CylinderGeometry(r+.008,r+.008,.05,56),[paper(gi,W*r,.05),cap,cap],0,h-.025);
+    add(new THREE.BoxGeometry(rw,h+.006,2*r+.022),rib,0,h/2);add(new THREE.BoxGeometry(2*r+.022,h+.006,rw),rib,0,h/2);
+  }else{[w,h,d]=g.shape;
+    add(new THREE.BoxGeometry(w,h-.05,d),boxMats(gi,w,h-.05,d),0,(h-.05)/2);
+    add(new THREE.BoxGeometry(w+.014,.055,d+.014),boxMats(gi,w+.014,.055,d+.014),0,h-.0275);
+    add(new THREE.BoxGeometry(rw,h+.006,d+.02),rib,0,h/2);add(new THREE.BoxGeometry(w+.02,h+.006,rw),rib,0,h/2);
+  }
+  const top=h+.003,loop=new THREE.TorusGeometry(.048,.014,12,30);
+  for(const s of[-1,1]){const l=add(loop,rib,s*.042,top+.03,0,0,0,s*.55);l.scale.set(1,.8,.55);
+    add(new THREE.BoxGeometry(.034,.005,.11),rib,s*.03,top+.002,.055,0,s*.4,0)}
+  add(new THREE.SphereGeometry(.024,16,12),rib,0,top+.018,0).scale.set(1.1,.9,1);
+  const sh=contact();sh.scale.set(w*1.7,d*1.7,1);G.add(sh);
+  const hit=new THREE.Mesh(new THREE.BoxGeometry(w*1.6,h*1.8,d*1.6),new THREE.MeshBasicMaterial({visible:false}));hit.position.y=h*.8;hit.userData.hit=true;G.add(hit);
+  G.userData.h=h;return G}
+
+
+
+/* ---------- рендер и свет ---------- */
+const canvas=$('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.xr.enabled=true;
+const scene=new THREE.Scene();
+const envTex=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer),.04).texture;scene.environment=envTex;
+const hemi=new THREE.HemisphereLight(0xffffff,0x554433,.6);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffffff,1.6);sun.position.set(1,3,2);scene.add(sun);
+const xrLight=new XREstimatedLight(renderer);
+xrLight.addEventListener('estimationstart',()=>{scene.add(xrLight);hemi.visible=sun.visible=false;if(xrLight.environment)scene.environment=xrLight.environment});
+xrLight.addEventListener('estimationend',()=>{scene.remove(xrLight);hemi.visible=sun.visible=true;scene.environment=envTex});
+const camera=new THREE.PerspectiveCamera(50,1,.03,60);
+function resize(){if(renderer.xr.isPresenting)return;const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();snowResize()}
+addEventListener('resize',resize);
+
+const show=new THREE.Group();scene.add(show);
+for(const[i,x,z,r]of[[0,-.36,0,.4],[3,0,-.15,-.3],[1,.36,0,.7],[5,-.17,.3,.2],[7,.2,.32,-.6]]){const o=makeGift(i);o.position.set(x,0,z);o.rotation.y=r;show.add(o)}
+const world=new THREE.Group();scene.add(world);
+const reticle=new THREE.Mesh(new THREE.RingGeometry(.08,.105,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffffff}));
+reticle.matrixAutoUpdate=false;reticle.visible=false;scene.add(reticle);
+
+/* миниатюры */
+{
+  const tr=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});tr.setSize(140,140);tr.toneMapping=THREE.ACESFilmicToneMapping;
+  const ts=new THREE.Scene();ts.environment=new THREE.PMREMGenerator(tr).fromScene(new RoomEnvironment(tr),.04).texture;
+  ts.add(new THREE.HemisphereLight(0xffffff,0x554433,.7));const d=new THREE.DirectionalLight(0xffffff,1.8);d.position.set(1,3,2);ts.add(d);
+  const cam=new THREE.PerspectiveCamera(30,1,.01,10);cam.position.set(.75,.6,1.05);cam.lookAt(0,.14,0);
+  $('gifts').innerHTML=GIFTS.map((g,i)=>{const o=makeGift(i);o.rotation.y=-.5;ts.add(o);tr.render(ts,cam);const u=tr.domElement.toDataURL();ts.remove(o);
+    return `<button class="g" data-i="${i}" aria-pressed="${i===0}"><img alt="" src="${u}"><span>${g.name}</span></button>`}).join('');
+  tr.dispose();tr.forceContextLoss();
+}
+
+/* ---------- звук ---------- */
+let ac=null;
+function tone(f,t0,d,type,v){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+t0;o.type=type;o.frequency.value=f;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.05)}
+const chime=()=>[1046.5,1318.5,1568,2093].forEach((f,i)=>tone(f,i*.07,.7,'triangle',.13));
+const ping=()=>{tone(1760,0,.35,'sine',.06);tone(2637,.05,.4,'sine',.04)};
+const fanfare=()=>[[523.3,0],[659.3,.15],[784,.3],[1046.5,.45],[784,.62],[1046.5,.78]].forEach(([f,t])=>{tone(f,t,.6,'triangle',.12);tone(f/2,t,.6,'sine',.06)});
+
+/* ---------- конфетти ---------- */
+const parts=[],pg=new THREE.PlaneGeometry(.03,.016),CONF=['#d62839','#f4c34d','#ffffff','#2fa36b','#4a8cff','#ff7ac1'].map(c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));
+function burst(p,n=70,gold=false){for(let i=0;i<n;i++){const m=new THREE.Mesh(pg,gold?CONF[1]:CONF[i%CONF.length]);m.position.copy(p);
+  const a=Math.random()*W,s=.6+Math.random()*1.6;m.userData.v=new THREE.Vector3(Math.cos(a)*s*.6,1+Math.random()*2.2,Math.sin(a)*s*.6);m.userData.life=1.4+Math.random()*.6;
+  m.rotation.set(Math.random()*W,Math.random()*W,0);scene.add(m);parts.push(m)}}
+
+/* ---------- состояние игры ---------- */
+let session=null,hitSrc=null,phase='menu',cur=0,overlay=false,hintUntil=0;
+const gifts=[];// {o,found}
+const camPos=new THREE.Vector3(),hitPos=new THREE.Vector3(),tmpM=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new THREE.Vector3();
+const plural=(n,a,b,c)=>{const m=n%10,k=n%100;return m===1&&k!==11?a:m>=2&&m<=4&&(k<10||k>=20)?b:c};
+let toastT=0,tipT=0;
+function toast(m,ms=2400){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),ms)}
+function tip(m,ms=0){const t=$('tip');t.textContent=m;t.classList.remove('off');clearTimeout(tipT);if(ms)tipT=setTimeout(()=>t.classList.add('off'),ms)}
+const left=()=>gifts.filter(g=>!g.found).length;
+function counter(){
+  if(phase==='hide'){const n=gifts.length;$('count').innerHTML=`Спрятано <b>${n}</b>`;$('go').disabled=!n}
+  else{$('count').innerHTML=`Найдено <b>${gifts.length-left()}</b> · Осталось <b>${left()}</b>`}
+}
+function setPhase(p){
+  phase=p;$('hidebar').hidden=p!=='hide';$('playbar').hidden=p!=='play';$('win').hidden=p!=='win';
+  $('mtitle').textContent=p==='hide'?'Прячем':'Ищем';counter();
+}
+
+/* ---------- запуск AR ---------- */
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+(async()=>{
+  let ok=false;try{ok=!!navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar')}catch(e){}
+  if(ok)return;
+  if(isIOS){$('start').hidden=true;const a=$('clip');a.hidden=false;a.href='https://appclip.needle.tools/ar?url='+encodeURIComponent(location.href.split('#')[0]);
+    $('note').textContent='Откроется мини-приложение Needle Go с настоящим AR iPhone — устанавливать ничего не нужно. Не выходи из камеры, пока игра не закончится.'}
+  else{$('start').disabled=true;$('start').textContent='AR здесь не работает';$('note').textContent='Открой ссылку в Safari на iPhone или в Chrome на Android.'}
+})();
+$('start').onclick=async()=>{
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+  try{session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay','light-estimation'],domOverlay:{root:$('ui')}})}
+  catch(e){toast('Не получилось включить AR: '+e.message,5000);return}
+  renderer.xr.setReferenceSpaceType('local');
+  await renderer.xr.setSession(session);
+  const viewer=await session.requestReferenceSpace('viewer');
+  hitSrc=await session.requestHitTestSource({space:viewer});
+  overlay=!!session.domOverlayState;
+  session.addEventListener('end',onEnd);
+  session.addEventListener('select',onSelect);
+  document.body.classList.add('ar');$('menu').hidden=true;$('ui').hidden=false;
+  scene.background=null;show.visible=false;
+  setPhase('hide');
+  tip(overlay?'Ходи по квартире и прячь подарки: наведи кольцо на пол или стол, выбери подарок и нажми «Спрятать здесь». Чтобы убрать подарок, наведи на него и нажми «Убрать».':'Наведи кольцо на пол или стол и коснись экрана, чтобы спрятать подарок.');
+};
+function onEnd(){
+  session=null;hitSrc=null;document.body.classList.remove('ar');$('ui').hidden=true;$('menu').hidden=false;
+  for(const g of gifts)world.remove(g.o);gifts.length=0;reticle.visible=false;show.visible=true;phase='menu';resize();
+}
+$('exit').onclick=()=>session?.end();
+
+/* ---------- прятки ---------- */
+$('gifts').addEventListener('click',e=>{const b=e.target.closest('.g');if(!b)return;cur=+b.dataset.i;for(const x of document.querySelectorAll('.g'))x.setAttribute('aria-pressed',x===b)});
+function hideHere(){
+  if(!reticle.visible){toast('Наведи камеру на пол или стол, пока не появится кольцо');return}
+  const o=makeGift(cur);o.position.copy(hitPos);
+  o.rotation.y=Math.atan2(camPos.x-hitPos.x,camPos.z-hitPos.z)+(Math.random()-.5)*.8;
+  o.userData.baseY=hitPos.y;o.userData.ph=Math.random()*W;o.userData.t0=performance.now();
+  world.add(o);gifts.push({o,found:false,shown:true});ping();counter();
+  tip(gifts.length===1?'Отлично! Прячь дальше по всему дому. Когда закончишь, нажми «Готово — играем!»':`Спрятано ${gifts.length} ${plural(gifts.length,'подарок','подарка','подарков')}`,4000);
+}
+$('place').onclick=hideHere;
+$('undo').onclick=()=>{
+  if(!gifts.length){toast('Пока нечего убирать');return}
+  const xc=renderer.xr.getCamera();ray.ray.origin.copy(camPos);ray.ray.direction.set(0,0,-1).transformDirection(xc.matrixWorld);
+  let g=null;const h=ray.intersectObjects(gifts.map(x=>x.o),true)[0];
+  if(h){let o=h.object;while(o.parent!==world)o=o.parent;g=gifts.find(x=>x.o===o)}
+  if(!g&&reticle.visible){let bd=.7;for(const x of gifts){const d=x.o.position.distanceTo(hitPos);if(d<bd){bd=d;g=x}}}
+  if(!g)g=gifts[gifts.length-1];
+  gifts.splice(gifts.indexOf(g),1);world.remove(g.o);counter();toast('Подарок убран',1400)};
+$('go').onclick=()=>{if(!gifts.length)return;startPlay();tip('Отдай телефон детям! Подарки спрятаны по дому — подходите ближе, и они появятся. Нажмите на подарок, чтобы забрать.',7000)};
+function startPlay(){for(const g of gifts){g.found=false;g.shown=false;g.going=0;g.o.visible=false;g.o.scale.setScalar(1);g.o.position.y=g.o.userData.baseY;world.add(g.o)}
+  reticle.visible=false;setPhase('play');ping()}
+$('again').onclick=()=>{startPlay();tip('Играем ещё раз!',3000)};
+$('rehide').onclick=()=>{for(const g of gifts)world.remove(g.o);gifts.length=0;setPhase('hide');tip('Прячь подарки заново',3000)};
+$('hintBtn').onclick=()=>{if(!nearest()){toast('Все подарки найдены');return}hintUntil=performance.now()+2500;toast('Смотри — он светится!',1800)};
+
+/* ---------- нажатия ---------- */
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+$('ui').addEventListener('beforexrselect',e=>e.preventDefault());
+let downXY=null;
+$('ui').addEventListener('pointerdown',e=>{downXY=e.target===$('ui')?[e.clientX,e.clientY]:null});
+$('ui').addEventListener('pointerup',e=>{
+  if(!downXY||e.target!==$('ui'))return;const [x,y]=downXY;downXY=null;if(Math.hypot(e.clientX-x,e.clientY-y)>12)return;
+  const xc=renderer.xr.getCamera(),c0=xc.cameras&&xc.cameras[0]||xc;
+  ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
+  const v=new THREE.Vector3(ndc.x,ndc.y,.5).applyMatrix4(tmpM.copy(c0.projectionMatrix).invert());
+  ray.ray.origin.copy(camPos);ray.ray.direction.copy(v).transformDirection(xc.matrixWorld);
+  if(phase==='play')tryCollect();else if(phase==='hide'){if(ray.intersectObjects(gifts.map(x=>x.o),true).length){toast('Чтобы убрать подарок, наведи на него и нажми «Убрать»',2200);return}hideHere()}
+});
+function onSelect(e){
+  if(overlay)return;
+  const pose=e.frame.getPose(e.inputSource.targetRaySpace,renderer.xr.getReferenceSpace());if(!pose)return;
+  tmpM.fromArray(pose.transform.matrix);ray.ray.origin.setFromMatrixPosition(tmpM);ray.ray.direction.set(0,0,-1).transformDirection(tmpM);
+  if(phase==='play')tryCollect();else if(phase==='hide')hideHere();
+}
+function tryCollect(){
+  const vis=gifts.filter(g=>!g.found&&g.o.visible).map(g=>g.o);
+  const h=ray.intersectObjects(vis,true)[0];if(!h)return;let o=h.object;while(o.parent!==world)o=o.parent;
+  const g=gifts.find(x=>x.o===o);if(!g||g.found)return;
+  g.found=true;g.going=performance.now();chime();burst(o.position.clone().add(new THREE.Vector3(0,o.userData.h,0)));counter();
+  if(!left())setTimeout(win,1400);else toast(`Нашёл! Осталось ${left()}`,1800);
+}
+function win(){setPhase('win');fanfare();for(let i=0;i<3;i++)setTimeout(()=>burst(new THREE.Vector3(0,0,-1.2).applyQuaternion(renderer.xr.getCamera().quaternion).add(camPos),90),i*500)}
+function nearest(){let best=null,bd=1e9;for(const g of gifts){if(g.found)continue;const d=g.o.position.distanceTo(camPos);if(d<bd){bd=d;best=g}}return best&&{g:best,d:bd}}
+
+/* ---------- снег (меню) ---------- */
+const sc=$('snow'),sx=sc.getContext('2d'),flakes=[];
+function snowResize(){const k=Math.min(devicePixelRatio,2);sc.width=innerWidth*k;sc.height=innerHeight*k;flakes.length=0;
+  for(let i=0;i<90;i++)flakes.push({x:Math.random(),y:Math.random(),r:1+Math.random()*3,s:.02+Math.random()*.05,w:Math.random()*W})}
+function snow(dt){const on=phase==='menu';sc.style.display=on?'block':'none';if(!on)return;
+  const w=sc.width,h=sc.height,k=Math.min(devicePixelRatio,2);sx.clearRect(0,0,w,h);sx.fillStyle='rgba(255,255,255,.85)';
+  for(const f of flakes){if(!still){f.y+=f.s*dt;f.w+=dt;if(f.y>1.02){f.y=-.02;f.x=Math.random()}}sx.beginPath();sx.arc((f.x+Math.sin(f.w)*.01)*w,f.y*h,f.r*k,0,W);sx.fill()}}
+
+/* ---------- цикл ---------- */
+const easeBack=t=>{const c=1.7;return 1+(c+1)*(t-1)**3+c*(t-1)**2};
+let prev=performance.now();
+renderer.setAnimationLoop((now,frame)=>{
+  const dt=Math.min(.05,(now-prev)/1000);prev=now;
+  if(!renderer.xr.isPresenting){camera.position.set(0,.75,2.3);camera.lookAt(0,-.38,0);if(!still)show.rotation.y+=dt*.25}
+  else{
+    camPos.setFromMatrixPosition(renderer.xr.getCamera().matrixWorld);
+    if(frame&&hitSrc&&phase==='hide'){const res=frame.getHitTestResults(hitSrc);let ok=false;
+      if(res.length){const pose=res[0].getPose(renderer.xr.getReferenceSpace());
+        if(pose){tmpM.fromArray(pose.transform.matrix);up.set(0,1,0).applyQuaternion(q.setFromRotationMatrix(tmpM));
+          if(up.y>.75){ok=true;reticle.matrix.copy(tmpM);hitPos.setFromMatrixPosition(tmpM)}}}
+      reticle.visible=ok}
+    else reticle.visible=false;
+    for(const g of gifts){const o=g.o;
+      if(g.going){const t=(now-g.going)/900;if(t>=1){o.visible=false;g.going=0;continue}o.position.y=o.userData.baseY+t*.5;o.rotation.y+=dt*10;o.scale.setScalar(Math.max(.001,1-t));continue}
+      if(g.found)continue;
+      if(phase==='play'){const d=o.position.distanceTo(camPos),near=d<2.3,hint=now<hintUntil&&nearest()?.g===g;
+        if(near&&!g.shown){g.shown=true;o.userData.t0=now;ping();burst(o.position.clone().add(new THREE.Vector3(0,o.userData.h*.6,0)),24,true)}
+        o.visible=g.shown||hint;
+        if(hint&&!g.shown)o.scale.setScalar(1);}
+      if(o.visible&&o.userData.t0){const t=Math.min(1,(now-o.userData.t0)/600);o.scale.setScalar(Math.max(.001,easeBack(t)));if(t>=1)o.userData.t0=0}
+      if(phase==='play'&&o.visible&&!still)o.position.y=o.userData.baseY+Math.abs(Math.sin(now/420+o.userData.ph))*.03;
+    }
+    if(phase==='play'){const n=nearest(),hf=$('heatFill'),ht=$('heatTxt');
+      if(!n){ht.textContent='Все подарки найдены!';hf.style.width='100%';hf.style.background='#f4c34d'}
+      else{const d=n.d,heat=Math.max(0,1-d/10);hf.style.width=(heat*100).toFixed(0)+'%';
+        const [txt,col]=d>7?['Холодно','#5aa9ff']:d>4?['Прохладно','#8fd3ff']:d>2.3?['Теплее','#ffb347']:d>1.1?['Горячо! Он рядом','#ff6a3d']:['Совсем близко! Нажми на подарок','#ff2d55'];
+        ht.textContent=txt;hf.style.background=col}}
+  }
+  for(let i=parts.length-1;i>=0;i--){const m=parts[i],u=m.userData;u.life-=dt;u.v.y-=4.5*dt;m.position.addScaledVector(u.v,dt);m.rotation.x+=dt*6;m.rotation.y+=dt*4;if(u.life<=0){scene.remove(m);parts.splice(i,1)}}
+  snow(dt);
+  renderer.render(scene,camera);
+});
+resize();
+}
+</script>
+</body>
+</html>
