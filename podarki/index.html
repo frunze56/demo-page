@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0e3b2c">
 <title>Охота за подарками</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--pine:#0e3b2c;--pine2:#17573f;--red:#d62839;--gold:#f4c34d;--snow:#fffaf2;--pan:rgba(8,28,20,.72)}
+:root{--pine:#0e3b2c;--pine2:#17573f;--red:#d62839;--gold:#f4c34d;--snow:#fffaf2;--pan:rgba(8,28,20,.74)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(120% 80% at 50% 20%,var(--pine2),var(--pine) 70%);color:var(--snow);font:16px/1.45 Rubik,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body.ar{background:transparent}
 [hidden]{display:none!important}
-button{font:inherit;color:inherit;border:0;border-radius:16px;min-height:48px;padding:0 18px;background:var(--pan);cursor:pointer;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
-button:active{transform:scale(.97)}
-button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button,.btn{font:inherit;color:inherit;border:0;border-radius:16px;min-height:48px;padding:0 18px;background:var(--pan);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+button:active,.btn:active{transform:scale(.97)}
+button:focus-visible,.btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 button:disabled{opacity:.45}
 .big{background:var(--red);font-weight:800;font-size:18px;min-height:58px;box-shadow:0 6px 20px rgba(214,40,57,.35)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -24,128 +24,96 @@ button:disabled{opacity:.45}
 </head>
 <body>
 <style>
-#cam,#c,#snow{position:fixed;inset:0;width:100%;height:100%;display:block}
-#cam{object-fit:cover;opacity:0;transition:opacity .4s;background:#000}
-body.live.cammode #cam{opacity:1}
-#c{touch-action:none}
+#c,#snow{position:fixed;inset:0;width:100%;height:100%;display:block}
 #snow{pointer-events:none}
 .scr{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 16px)}
+#menu{justify-content:flex-end;gap:12px;text-align:center}
+#menu h1{font-size:40px;line-height:1.05;margin:0;font-weight:800}
+#menu h1 span{color:var(--gold)}
+#menu p{margin:0 auto;max-width:370px;color:#d9eadf}
+#menu .note{font-size:14px;color:#b9d3c4}
 </style>
-<video id="cam" playsinline muted autoplay></video>
 <canvas id="snow"></canvas>
 <canvas id="c"></canvas>
-
-<style>
-#menu{justify-content:flex-end;gap:12px;text-align:center}
-#menu h1{font-size:40px;line-height:1.05;margin:0;font-weight:800;letter-spacing:-.01em}
-#menu h1 span{color:var(--gold)}
-#menu p{margin:0 auto;max-width:360px;color:#d9eadf;font-size:16px}
-#summary{font-weight:700;color:var(--gold)}
-.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-.row>button{flex:1 1 140px}
-.small{font-size:14px;min-height:44px;color:#cfe3d7}
-</style>
 <section id="menu" class="scr">
   <h1>Охота за<br><span>подарками</span></h1>
-  <p>Папа прячет подарки по комнатам, а потом дети ищут их через камеру. Чтобы подарок засчитался, по нему надо нажать пальцем.</p>
-  <div id="summary">Пока ничего не спрятано</div>
-  <button id="toPlay" class="big">Начать игру</button>
-  <div class="row"><button id="toHide">Спрятать подарки</button><button id="share">Отправить игру</button></div>
-  <button id="wipeAll" class="small">Удалить все подарки</button>
+  <p>Папа расставляет подарки по дому прямо через камеру, а потом отдаёт телефон детям. Подарок засчитывается, когда по нему нажали пальцем.</p>
+  <button id="start" class="big">Начать</button>
+  <a id="clip" class="btn big" hidden>Открыть AR на iPhone</a>
+  <p id="note" class="note">Не выходи из камеры, пока игра не закончится: если её закрыть, подарки пропадут.</p>
 </section>
 
 <style>
-#hud{pointer-events:none;justify-content:space-between}
-#hud .pan{pointer-events:auto}
+#ui{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 14px);touch-action:none}
 .top{display:flex;align-items:center;gap:8px}
-#mtitle{font-weight:800;font-size:20px;flex:1;text-shadow:0 2px 8px rgba(0,0,0,.5)}
-.chip{background:var(--pan);border-radius:99px;padding:7px 13px;font-size:14px;font-weight:700;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
-#count b{color:var(--gold)}
-#rooms{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-top:10px;padding:2px}
-#rooms::-webkit-scrollbar{display:none}
-#rooms button{flex:none;min-height:42px;border-radius:99px;font-size:15px;padding:0 14px}
-#rooms button[aria-pressed=true]{background:var(--snow);color:var(--pine);font-weight:700}
-#rooms button.done{color:var(--gold)}
-#addRoom{display:flex;gap:8px;margin-top:8px}
-#addRoom input{flex:1;font:inherit;font-size:16px;border:0;border-radius:14px;padding:0 14px;min-height:46px;background:rgba(255,250,242,.95);color:var(--pine)}
-#tip{align-self:center;margin-top:10px;max-width:340px;text-align:center;background:var(--pan);border-radius:14px;padding:9px 14px;font-size:14px;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+#mtitle{font-weight:800;font-size:20px;flex:1;text-shadow:0 2px 8px rgba(0,0,0,.55)}
+.chip{background:var(--pan);border-radius:99px;padding:8px 13px;font-size:14px;font-weight:700;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.chip b{color:var(--gold)}
+#tip{align-self:center;margin-top:10px;max-width:340px;text-align:center;background:var(--pan);border-radius:14px;padding:9px 14px;font-size:15px;transition:opacity .4s;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+#tip.off{opacity:0}
 .bottom{display:flex;flex-direction:column;gap:10px}
 #gifts{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px}
 #gifts::-webkit-scrollbar{display:none}
-.g{flex:none;scroll-snap-align:start;width:80px;height:96px;padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.g{flex:none;scroll-snap-align:start;width:80px;height:96px;padding:4px;flex-direction:column;font-size:12px;font-weight:700}
 .g img{width:62px;height:62px;pointer-events:none}
 .g[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--gold);background:rgba(244,195,77,.22)}
-.dist{display:flex;align-items:center;gap:10px;background:var(--pan);border-radius:16px;padding:6px 14px;font-size:14px;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
-.dist input{flex:1;accent-color:var(--gold);height:32px}
-.dist output{min-width:58px;text-align:end;font-weight:700}
-.acts{display:flex;gap:10px}
-.acts .big{flex:1}
-#cross{position:fixed;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;pointer-events:none}
+.acts{display:flex;gap:10px}.acts .big{flex:1}
+#go{background:var(--gold);color:var(--pine);font-weight:800}
 #heat{background:var(--pan);border-radius:18px;padding:12px 14px;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 #heatTxt{font-weight:800;font-size:20px;text-align:center;margin-bottom:8px}
 .bar{height:12px;border-radius:99px;background:rgba(255,255,255,.15);overflow:hidden}
 #heatFill{height:100%;width:0;border-radius:99px;transition:width .25s,background .25s}
-#arrow{position:fixed;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;pointer-events:none;transition:opacity .3s}
-#toast{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);background:rgba(8,28,20,.9);border-radius:18px;padding:14px 18px;max-width:320px;text-align:center;font-weight:700;pointer-events:none;transition:opacity .3s;opacity:0}
+#toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:rgba(8,28,20,.9);border-radius:18px;padding:14px 18px;max-width:320px;text-align:center;font-weight:700;pointer-events:none;transition:opacity .3s;opacity:0}
 #toast.on{opacity:1}
-#calib{position:fixed;inset:0;display:grid;place-items:center;background:rgba(8,28,20,.55);text-align:center;padding:30px;font-weight:700;font-size:18px}
-</style>
-<section id="hud" class="scr" hidden>
-  <div>
-    <div class="top pan"><button id="back">Меню</button><div id="mtitle">Прячем</div><div class="chip" id="count"></div></div>
-    <div id="rooms" class="pan"></div>
-    <div id="addRoom" class="pan" hidden><input id="roomName" maxlength="24" placeholder="Название комнаты" autocomplete="off"><button id="roomOk">Добавить</button></div>
-    <div style="display:flex;justify-content:center"><div id="tip"></div></div>
-  </div>
-  <div class="bottom">
-    <div id="hidebar" class="bottom pan">
-      <div id="gifts" role="toolbar" aria-label="Подарки"></div>
-      <label class="dist">Расстояние<input id="dist" type="range" min="0.6" max="5" step="0.1" value="2"><output id="distOut">2.0 м</output></label>
-      <div class="acts"><button id="undo">Убрать</button><button id="place" class="big">Спрятать здесь</button></div>
-    </div>
-    <div id="playbar" class="bottom pan" hidden>
-      <div id="heat"><div id="heatTxt">Осматривайся</div><div class="bar"><div id="heatFill"></div></div></div>
-      <button id="hintBtn">Подсказка</button>
-    </div>
-  </div>
-</section>
-<svg id="cross" viewBox="0 0 64 64" hidden><circle cx="32" cy="32" r="22" fill="none" stroke="#fff" stroke-width="3" opacity=".9"/><circle cx="32" cy="32" r="3" fill="#f4c34d"/><path d="M32 2v12M32 50v12M2 32h12M50 32h12" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>
-<svg id="arrow" viewBox="0 0 120 120" style="opacity:0"><path d="M60 8 L92 52 H70 V104 H50 V52 H28 Z" fill="#f4c34d" stroke="#0e3b2c" stroke-width="4" stroke-linejoin="round"/></svg>
-<div id="toast"></div>
-<div id="calib" hidden>Держи телефон вертикально, как для фото…</div>
-
-<style>
-#win{justify-content:flex-start;align-items:center;overflow-y:auto;background:rgba(10,40,28,.55)}
-.card{position:relative;margin:auto;flex:none;width:min(100%,420px);background:var(--snow);color:#2a1d1d;border-radius:26px;padding:28px 24px 22px;box-shadow:0 20px 60px rgba(0,0,0,.45);text-align:center;animation:pop .7s cubic-bezier(.2,1.4,.4,1)}
+#win{position:fixed;inset:0;overflow-y:auto;display:flex;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 16px);background:rgba(10,40,28,.45)}
+.card{margin:auto;flex:none;width:min(100%,420px);background:var(--snow);color:#2a1d1d;border-radius:26px;padding:26px 22px 20px;box-shadow:0 20px 60px rgba(0,0,0,.45);text-align:center;animation:pop .7s cubic-bezier(.2,1.4,.4,1)}
 @keyframes pop{from{transform:scale(.6) translateY(40px);opacity:0}}
-.card h2{font-size:32px;line-height:1.08;margin:6px 0 14px;color:var(--red);font-weight:800}
+.card h2{font-size:30px;line-height:1.08;margin:6px 0 14px;color:var(--red);font-weight:800}
 .card p{margin:0 0 12px;font-size:17px;line-height:1.5;text-align:start}
 .card .sign{font-weight:800;font-size:20px;text-align:end;color:var(--pine);margin-top:6px}
-.card .row{margin-top:16px}
-.card button{background:var(--pine);color:var(--snow);white-space:nowrap;font-size:16px}
-.card .again{background:var(--red)}
+.card .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.card .row button{flex:1 1 130px;background:var(--pine);color:var(--snow);font-size:16px;white-space:nowrap}
+.card .row .again{background:var(--red)}
 .heart{width:58px;height:52px;animation:beat 1.2s infinite}
 @keyframes beat{50%{transform:scale(1.15)}}
 </style>
-<section id="win" class="scr" hidden>
-  <div class="card">
-    <svg class="heart" viewBox="0 0 58 52"><path d="M29 50 C4 32 0 20 4 11 C9 0 24 0 29 12 C34 0 49 0 54 11 C58 20 54 32 29 50Z" fill="#d62839"/></svg>
-    <h2>С Рождеством, Роберт и Анюта!</h2>
-    <p>Вы нашли все подарки! А свой самый главный подарок я нашёл уже давно — это вы.</p>
-    <p>Вы самое драгоценное, что есть в моей жизни. Только вы наполняете её смыслом. Ради вас стоит просыпаться каждое утро — ради ваших улыбок, вашего смеха, ваших объятий и ваших вопросов обо всём на свете.</p>
-    <p>Я очень-очень сильно вас люблю. Больше всех звёзд на небе и всех подарков на земле. И буду любить всегда — что бы ни случилось и где бы вы ни были.</p>
-    <p>Пусть Рождество принесёт вам радость, тепло и немного волшебства. А я всегда буду рядом.</p>
-    <div class="sign">Ваш папа</div>
-    <div class="row"><button id="again" class="again">Играть ещё раз</button><button id="winMenu">В меню</button></div>
+<div id="ui" hidden>
+  <div>
+    <div class="top"><button id="exit">Выйти</button><div id="mtitle">Прячем</div><div class="chip" id="count"></div></div>
+    <div style="display:flex;justify-content:center"><div id="tip"></div></div>
   </div>
-</section>
+  <div class="bottom">
+    <div id="hidebar" class="bottom">
+      <div id="gifts" role="toolbar" aria-label="Подарки"></div>
+      <div class="acts"><button id="undo">Убрать</button><button id="place" class="big">Спрятать здесь</button></div>
+      <button id="go" disabled>Готово — играем!</button>
+    </div>
+    <div id="playbar" class="bottom" hidden>
+      <div id="heat"><div id="heatTxt">Ищи подарки</div><div class="bar"><div id="heatFill"></div></div></div>
+      <button id="hintBtn">Подсказка</button>
+    </div>
+  </div>
+  <div id="toast"></div>
+  <div id="win" hidden>
+    <div class="card">
+      <svg class="heart" viewBox="0 0 58 52"><path d="M29 50 C4 32 0 20 4 11 C9 0 24 0 29 12 C34 0 49 0 54 11 C58 20 54 32 29 50Z" fill="#d62839"/></svg>
+      <h2>С Рождеством, Роберт и Анюта!</h2>
+      <p>Вы нашли все подарки! А свой самый главный подарок я нашёл уже давно — это вы.</p>
+      <p>Вы самое драгоценное, что есть в моей жизни. Только вы наполняете её смыслом. Ради вас стоит просыпаться каждое утро — ради ваших улыбок, вашего смеха, ваших объятий и ваших вопросов обо всём на свете.</p>
+      <p>Я очень-очень сильно вас люблю. Больше всех звёзд на небе и всех подарков на земле. И буду любить всегда — что бы ни случилось и где бы вы ни были.</p>
+      <p>Пусть Рождество принесёт вам радость, тепло и немного волшебства. А я всегда буду рядом.</p>
+      <div class="sign">Ваш папа</div>
+      <div class="row"><button id="again" class="again">Играть ещё раз</button><button id="rehide">Спрятать заново</button></div>
+    </div>
+  </div>
+</div>
 
 <script type="module">
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {XREstimatedLight} from 'three/addons/webxr/XREstimatedLight.js';
 {
-const $=id=>document.getElementById(id),W=Math.PI*2,D2R=Math.PI/180;
-const KEY='podarki.v1';
+const $=id=>document.getElementById(id),W=Math.PI*2;
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ---------- текстуры обёрточной бумаги ---------- */
@@ -201,21 +169,31 @@ function makeGift(gi){
   const hit=new THREE.Mesh(new THREE.BoxGeometry(w*1.6,h*1.8,d*1.6),new THREE.MeshBasicMaterial({visible:false}));hit.position.y=h*.8;hit.userData.hit=true;G.add(hit);
   G.userData.h=h;return G}
 
+
+
 /* ---------- рендер и свет ---------- */
-const canvas=$('c'),video=$('cam');
+const canvas=$('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.xr.enabled=true;
 const scene=new THREE.Scene();
-const pmrem=new THREE.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(new RoomEnvironment(renderer),.04).texture;
+const envTex=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer),.04).texture;scene.environment=envTex;
 const hemi=new THREE.HemisphereLight(0xffffff,0x554433,.6);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffffff,1.6);sun.position.set(1,3,2);scene.add(sun);
-const camera=new THREE.PerspectiveCamera(60,1,.03,60);
-const layer=new THREE.Group();scene.add(layer);
-const show=new THREE.Group();scene.add(show);
-function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w>h?42:60;camera.updateProjectionMatrix();snowResize()}
+const xrLight=new XREstimatedLight(renderer);
+xrLight.addEventListener('estimationstart',()=>{scene.add(xrLight);hemi.visible=sun.visible=false;if(xrLight.environment)scene.environment=xrLight.environment});
+xrLight.addEventListener('estimationend',()=>{scene.remove(xrLight);hemi.visible=sun.visible=true;scene.environment=envTex});
+const camera=new THREE.PerspectiveCamera(50,1,.03,60);
+function resize(){if(renderer.xr.isPresenting)return;const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();snowResize()}
 addEventListener('resize',resize);
 
-/* миниатюры подарков */
+const show=new THREE.Group();scene.add(show);
+for(const[i,x,z,r]of[[0,-.36,0,.4],[3,0,-.15,-.3],[1,.36,0,.7],[5,-.17,.3,.2],[7,.2,.32,-.6]]){const o=makeGift(i);o.position.set(x,0,z);o.rotation.y=r;show.add(o)}
+const world=new THREE.Group();scene.add(world);
+const reticle=new THREE.Mesh(new THREE.RingGeometry(.08,.105,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffffff}));
+reticle.matrixAutoUpdate=false;reticle.visible=false;scene.add(reticle);
+
+/* миниатюры */
 {
   const tr=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});tr.setSize(140,140);tr.toneMapping=THREE.ACESFilmicToneMapping;
   const ts=new THREE.Scene();ts.environment=new THREE.PMREMGenerator(tr).fromScene(new RoomEnvironment(tr),.04).texture;
@@ -226,102 +204,13 @@ addEventListener('resize',resize);
   tr.dispose();tr.forceContextLoss();
 }
 
-/* ---------- данные ---------- */
-let data={rooms:['Гостиная','Детская','Кухня','Спальня'],gifts:[]};
-let uid=0,curGift=0,room=0,mode='menu',lastId=null;
-function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
-function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.rooms)&&Array.isArray(d.gifts))data=d}catch(e){}}
-const enc=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-const dec=s=>decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/'))));
-load();
-if(location.hash.startsWith('#g=')){try{const p=JSON.parse(dec(location.hash.slice(3)));
-  if(Array.isArray(p.r)&&Array.isArray(p.g)){data={rooms:p.r.map(String).slice(0,30),gifts:p.g.map(a=>({id:0,room:a[0]|0,yaw:+a[1],pitch:+a[2],dist:+a[3],v:(a[4]|0)%GIFTS.length,tw:+a[5]||0,found:false}))};save();setTimeout(()=>toast('Игра загружена по ссылке'),600)}}catch(e){}
-  history.replaceState(null,'',location.pathname)}
-for(const g of data.gifts)g.id=++uid;
-const inRoom=r=>data.gifts.filter(g=>g.room===r);
-const left=()=>data.gifts.filter(g=>!g.found).length;
-const plural=(n,a,b,c)=>{const m=n%10,k=n%100;return m===1&&k!==11?a:m>=2&&m<=4&&(k<10||k>=20)?b:c};
-
-/* ---------- ориентация телефона ---------- */
-const q1=new THREE.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5)),zee=new THREE.Vector3(0,0,1),eul=new THREE.Euler(),q0=new THREE.Quaternion(),tq=new THREE.Quaternion();
-let ori=null,absMode=false,haveOri=false,offset=0,calibrating=false,calib=[];
-const wrap=a=>((a%360)+360)%360;
-const lerpA=(a,b,t)=>wrap(a+(((b-a)%360+540)%360-180)*t);
-function onOri(e,abs){
-  if(e.alpha==null)return;if(absMode&&!abs)return;if(abs)absMode=true;
-  haveOri=true;ori={a:e.alpha,b:e.beta,g:e.gamma};
-  if(!absMode&&e.webkitCompassHeading!=null&&Math.abs(e.beta-90)<30){const t=wrap(360-e.webkitCompassHeading-e.alpha);
-    if(calibrating)calib.push(t);else offset=lerpA(offset,t,.02)}
-}
-addEventListener('deviceorientation',e=>onOri(e,false));
-addEventListener('deviceorientationabsolute',e=>onOri(e,true));
-const drag={yaw:0,pitch:-.25};
-function orient(){
-  if(!haveOri){tq.setFromEuler(eul.set(drag.pitch,drag.yaw,0,'YXZ'))}
-  else{const so=((screen.orientation&&screen.orientation.angle)??window.orientation??0)*D2R;
-    eul.set(ori.b*D2R,(ori.a+(absMode?0:offset))*D2R,-ori.g*D2R,'YXZ');tq.setFromEuler(eul).multiply(q1).multiply(q0.setFromAxisAngle(zee,-so))}
-  camera.quaternion.slerp(tq,haveOri?.35:1);
-}
-async function calibrate(){
-  if(absMode||!haveOri){return}
-  calibrating=true;calib=[];$('calib').hidden=false;
-  await new Promise(r=>setTimeout(r,1300));
-  calibrating=false;$('calib').hidden=true;
-  if(calib.length){let s=0,c=0;for(const t of calib){s+=Math.sin(t*D2R);c+=Math.cos(t*D2R)}offset=wrap(Math.atan2(s,c)/D2R)}
-}
-const lookV=new THREE.Vector3();
-function look(){lookV.set(0,0,-1).applyQuaternion(camera.quaternion);return lookV}
-const dirOf=(yaw,pitch,v=new THREE.Vector3())=>v.set(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
-
-/* ---------- камера и звук ---------- */
-let stream=null,ac=null;
-async function enable(){
-  try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
-    const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted')toast('Без доступа к движению телефона подарки не будут держаться на местах')}}catch(e){}
-  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
-  if(!stream&&navigator.mediaDevices?.getUserMedia){
-    try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
-      video.srcObject=stream;await video.play().catch(()=>{});document.body.classList.add('live')}
-    catch(e){toast('Камера недоступна. Разреши доступ к камере в Safari и открой игру снова.',4500)}}
-  await new Promise(r=>setTimeout(r,300));
-}
+/* ---------- звук ---------- */
+let ac=null;
 function tone(f,t0,d,type,v){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+t0;o.type=type;o.frequency.value=f;
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.05)}
 const chime=()=>[1046.5,1318.5,1568,2093].forEach((f,i)=>tone(f,i*.07,.7,'triangle',.13));
 const ping=()=>{tone(1760,0,.35,'sine',.06);tone(2637,.05,.4,'sine',.04)};
 const fanfare=()=>[[523.3,0],[659.3,.15],[784,.3],[1046.5,.45],[784,.62],[1046.5,.78]].forEach(([f,t])=>{tone(f,t,.6,'triangle',.12);tone(f/2,t,.6,'sine',.06)});
-
-/* ---------- свет комнаты по картинке с камеры ---------- */
-const lc=document.createElement('canvas');lc.width=lc.height=16;const lx=lc.getContext('2d',{willReadFrequently:true});
-const light={tint:new THREE.Color(1,1,1),lum:.5,dx:0,dy:.5};
-function sampleLight(){
-  if(!stream||video.readyState<2)return;
-  try{lx.drawImage(video,0,0,16,16)}catch(e){return}
-  const d=lx.getImageData(0,0,16,16).data;let r=0,g=0,b=0,T=0,B=0,L=0,R=0;
-  for(let y=0;y<16;y++)for(let x=0;x<16;x++){const i=(y*16+x)*4,l=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];r+=d[i];g+=d[i+1];b+=d[i+2];if(y<8)T+=l;else B+=l;if(x<8)L+=l;else R+=l}
-  const m=Math.max(r,g,b,1);light.tint.setRGB(.55+.45*r/m,.55+.45*g/m,.55+.45*b/m);
-  light.lum=(.2126*r+.7152*g+.0722*b)/256/255;light.dx=(R-L)/(R+L+1);light.dy=(T-B)/(T+B+1);
-}
-setInterval(sampleLight,300);
-const sunDir=new THREE.Vector3();
-function applyLight(){
-  const live=stream&&mode!=='menu',l=live?light.lum:.55;
-  hemi.color.lerp(live?light.tint:new THREE.Color(1,1,1),.08);sun.color.lerp(live?light.tint:new THREE.Color(1,1,1),.08);
-  hemi.intensity+=((.25+l*1.1)-hemi.intensity)*.08;sun.intensity+=((.35+l*2.6)-sun.intensity)*.08;
-  renderer.toneMappingExposure+=((.75+l*.6)-renderer.toneMappingExposure)*.08;
-  if(live){sunDir.set(light.dx*2.5,1.2+light.dy*2,1).applyQuaternion(camera.quaternion);sunDir.y=Math.abs(sunDir.y)+.6;sun.position.copy(sunDir).multiplyScalar(4)}
-  else sun.position.set(1,3,2);
-}
-
-/* ---------- объекты подарков в сцене ---------- */
-const objs=new Map();
-function rebuild(){
-  for(const o of objs.values())layer.remove(o);objs.clear();
-  for(const g of inRoom(room)){if(mode==='play'&&g.found)continue;
-    const o=makeGift(g.v);o.userData.id=g.id;o.userData.pop=mode==='hide'?1:0;o.userData.ph=Math.random()*W;place(o,g);
-    if(mode==='play'){o.visible=false;o.scale.setScalar(.001)}layer.add(o);objs.set(g.id,o)}
-}
-function place(o,g){dirOf(g.yaw,g.pitch,o.position).multiplyScalar(g.dist);o.rotation.y=g.yaw+g.tw;o.userData.baseY=o.position.y}
 
 /* ---------- конфетти ---------- */
 const parts=[],pg=new THREE.PlaneGeometry(.03,.016),CONF=['#d62839','#f4c34d','#ffffff','#2fa36b','#4a8cff','#ff7ac1'].map(c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));
@@ -329,143 +218,146 @@ function burst(p,n=70,gold=false){for(let i=0;i<n;i++){const m=new THREE.Mesh(pg
   const a=Math.random()*W,s=.6+Math.random()*1.6;m.userData.v=new THREE.Vector3(Math.cos(a)*s*.6,1+Math.random()*2.2,Math.sin(a)*s*.6);m.userData.life=1.4+Math.random()*.6;
   m.rotation.set(Math.random()*W,Math.random()*W,0);scene.add(m);parts.push(m)}}
 
-/* ---------- интерфейс ---------- */
-let toastT=0;
-function toast(m,ms=2600){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),ms)}
-function tip(m){$('tip').textContent=m;$('tip').hidden=!m}
-function summary(){
-  const n=data.gifts.length,rs=new Set(data.gifts.map(g=>g.room)).size;
-  $('summary').textContent=n?`Спрятано ${n} ${plural(n,'подарок','подарка','подарков')} в ${rs} ${plural(rs,'комнате','комнатах','комнатах')}`:'Пока ничего не спрятано';
-  $('toPlay').disabled=!n;$('share').disabled=!n;$('wipeAll').hidden=!n;
-}
+/* ---------- состояние игры ---------- */
+let session=null,hitSrc=null,phase='menu',cur=0,overlay=false,hintUntil=0;
+const gifts=[];// {o,found}
+const camPos=new THREE.Vector3(),hitPos=new THREE.Vector3(),tmpM=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new THREE.Vector3();
+const plural=(n,a,b,c)=>{const m=n%10,k=n%100;return m===1&&k!==11?a:m>=2&&m<=4&&(k<10||k>=20)?b:c};
+let toastT=0,tipT=0;
+function toast(m,ms=2400){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),ms)}
+function tip(m,ms=0){const t=$('tip');t.textContent=m;t.classList.remove('off');clearTimeout(tipT);if(ms)tipT=setTimeout(()=>t.classList.add('off'),ms)}
+const left=()=>gifts.filter(g=>!g.found).length;
 function counter(){
-  if(mode==='hide'){const n=inRoom(room).length;$('count').innerHTML=`Здесь: <b>${n}</b>`}
-  else{const f=data.gifts.length-left();$('count').innerHTML=`Найдено <b>${f}</b> · Осталось <b>${left()}</b>`}
+  if(phase==='hide'){const n=gifts.length;$('count').innerHTML=`Спрятано <b>${n}</b>`;$('go').disabled=!n}
+  else{$('count').innerHTML=`Найдено <b>${gifts.length-left()}</b> · Осталось <b>${left()}</b>`}
 }
-function roomsUI(){
-  const list=data.rooms.map((name,i)=>({name,i,all:inRoom(i)})).filter(r=>mode==='hide'||r.all.length);
-  $('rooms').innerHTML=list.map(r=>{const f=r.all.filter(g=>g.found).length,txt=mode==='hide'?`${r.name} · ${r.all.length}`:`${r.name} ${f}/${r.all.length}`;
-    return `<button data-r="${r.i}" aria-pressed="${r.i===room}" class="${mode==='play'&&f===r.all.length?'done':''}"></button>`}).join('')+(mode==='hide'?'<button data-add="1">+ Комната</button>':'');
-  const btns=$('rooms').querySelectorAll('button[data-r]');list.forEach((r,k)=>{const f=r.all.filter(g=>g.found).length;btns[k].textContent=mode==='hide'?`${r.name} · ${r.all.length}`:`${r.name}  ${f}/${r.all.length}`});
+function setPhase(p){
+  phase=p;$('hidebar').hidden=p!=='hide';$('playbar').hidden=p!=='play';$('win').hidden=p!=='win';
+  $('mtitle').textContent=p==='hide'?'Прячем':'Ищем';counter();
 }
-function setRoom(i){room=i;lastId=null;rebuild();roomsUI();counter();
-  if(mode==='hide')tip(`${data.rooms[i]}: встань в дверях, наведи кружок на место и нажми «Спрятать здесь»`);
-  else tip(`${data.rooms[i]}: встань в дверях и медленно осматривайся вокруг`)}
-$('rooms').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.add){$('addRoom').hidden=false;$('roomName').focus();return}
-  setRoom(+b.dataset.r)});
-function addRoom(){const n=$('roomName').value.trim();if(!n)return;data.rooms.push(n);save();$('roomName').value='';$('addRoom').hidden=true;setRoom(data.rooms.length-1)}
-$('roomOk').onclick=addRoom;$('roomName').addEventListener('keydown',e=>{if(e.key==='Enter')addRoom()});
-$('gifts').addEventListener('click',e=>{const b=e.target.closest('.g');if(!b)return;curGift=+b.dataset.i;
-  for(const x of document.querySelectorAll('.g'))x.setAttribute('aria-pressed',x===b)});
-const dist=$('dist');
-dist.addEventListener('input',()=>{$('distOut').textContent=(+dist.value).toFixed(1)+' м';const g=data.gifts.find(x=>x.id===lastId);
-  if(g){g.dist=+dist.value;place(objs.get(g.id),g);save()}});
-$('place').onclick=()=>{const v=look(),g={id:++uid,room,yaw:Math.atan2(-v.x,-v.z),pitch:Math.asin(Math.max(-1,Math.min(1,v.y))),dist:+dist.value,v:curGift,tw:(Math.random()-.5)*1.2,found:false};
-  data.gifts.push(g);save();lastId=g.id;const o=makeGift(g.v);o.userData.id=g.id;o.userData.pop=0;o.userData.ph=0;place(o,g);layer.add(o);objs.set(g.id,o);
-  ping();roomsUI();counter();tip('Спрятан! Ползунком подгони расстояние, чтобы подарок стоял на месте')};
-$('undo').onclick=()=>{const v=look();let best=null,ba=20*D2R;
-  for(const g of inRoom(room)){const a=v.angleTo(dirOf(g.yaw,g.pitch));if(a<ba){ba=a;best=g}}
-  if(!best)best=data.gifts.find(x=>x.id===lastId);
-  if(!best){toast('Наведи кружок на подарок, который нужно убрать');return}
-  data.gifts=data.gifts.filter(x=>x!==best);save();const o=objs.get(best.id);if(o)layer.remove(o);objs.delete(best.id);if(lastId===best.id)lastId=null;roomsUI();counter()};
 
-async function enter(m){
-  await enable();
-  mode=m;document.body.classList.add('cammode');
-  $('menu').hidden=true;$('win').hidden=true;$('hud').hidden=false;show.visible=false;
-  $('hidebar').hidden=m!=='hide';$('playbar').hidden=m!=='play';$('cross').toggleAttribute('hidden',m!=='hide');$('addRoom').hidden=true;
-  $('mtitle').textContent=m==='hide'?'Прячем':'Ищем';
-  camera.position.set(0,0,0);camera.quaternion.identity();
-  await calibrate();
-  if(m==='play'){const r=data.gifts.find(g=>!g.found);setRoom(r?r.room:0)}
-  else setRoom(Math.min(room,data.rooms.length-1));
-  if(!haveOri)toast('Двигай пальцем по экрану, чтобы осмотреться',3000);
+/* ---------- запуск AR ---------- */
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+(async()=>{
+  let ok=false;try{ok=!!navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar')}catch(e){}
+  if(ok)return;
+  if(isIOS){$('start').hidden=true;const a=$('clip');a.hidden=false;a.href='https://appclip.needle.tools/ar?url='+encodeURIComponent(location.href.split('#')[0]);
+    $('note').textContent='Откроется мини-приложение Needle Go с настоящим AR iPhone — устанавливать ничего не нужно. Не выходи из камеры, пока игра не закончится.'}
+  else{$('start').disabled=true;$('start').textContent='AR здесь не работает';$('note').textContent='Открой ссылку в Safari на iPhone или в Chrome на Android.'}
+})();
+$('start').onclick=async()=>{
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+  try{session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay','light-estimation'],domOverlay:{root:$('ui')}})}
+  catch(e){toast('Не получилось включить AR: '+e.message,5000);return}
+  renderer.xr.setReferenceSpaceType('local');
+  await renderer.xr.setSession(session);
+  const viewer=await session.requestReferenceSpace('viewer');
+  hitSrc=await session.requestHitTestSource({space:viewer});
+  overlay=!!session.domOverlayState;
+  session.addEventListener('end',onEnd);
+  session.addEventListener('select',onSelect);
+  document.body.classList.add('ar');$('menu').hidden=true;$('ui').hidden=false;
+  scene.background=null;show.visible=false;
+  setPhase('hide');
+  tip(overlay?'Медленно поводи телефоном над полом. Когда появится кольцо — выбери подарок и нажми «Спрятать здесь».':'Наведи кольцо на пол или стол и коснись экрана, чтобы спрятать подарок.');
+};
+function onEnd(){
+  session=null;hitSrc=null;document.body.classList.remove('ar');$('ui').hidden=true;$('menu').hidden=false;
+  for(const g of gifts)world.remove(g.o);gifts.length=0;reticle.visible=false;show.visible=true;phase='menu';resize();
 }
-function toMenu(){mode='menu';document.body.classList.remove('cammode');$('hud').hidden=true;$('win').hidden=true;$('menu').hidden=false;$('cross').setAttribute('hidden','');
-  for(const o of objs.values())layer.remove(o);objs.clear();show.visible=true;summary()}
-$('toHide').onclick=()=>enter('hide');
-$('toPlay').onclick=()=>{if(!data.gifts.length)return;if(!left())for(const g of data.gifts)g.found=false;save();enter('play')};
-$('back').onclick=toMenu;$('winMenu').onclick=toMenu;
-$('again').onclick=()=>{for(const g of data.gifts)g.found=false;save();$('win').hidden=true;enter('play')};
-let wipeArm=0;
-$('wipeAll').onclick=()=>{const b=$('wipeAll');if(!wipeArm){b.textContent='Точно удалить все?';wipeArm=setTimeout(()=>{wipeArm=0;b.textContent='Удалить все подарки'},3000);return}
-  clearTimeout(wipeArm);wipeArm=0;b.textContent='Удалить все подарки';data.gifts=[];save();summary();toast('Все подарки убраны')};
-$('share').onclick=async()=>{const url=location.origin+location.pathname+'#g='+enc(JSON.stringify({r:data.rooms,g:data.gifts.map(g=>[g.room,+g.yaw.toFixed(3),+g.pitch.toFixed(3),+g.dist.toFixed(2),g.v,+g.tw.toFixed(2)])}));
-  try{if(navigator.share){await navigator.share({title:'Охота за подарками',text:'Найди все подарки!',url});return}}catch(e){if(e.name==='AbortError')return}
-  try{await navigator.clipboard.writeText(url);toast('Ссылка скопирована')}catch(e){toast('Не получилось скопировать ссылку')}};
+$('exit').onclick=()=>session?.end();
 
-/* подсказка-стрелка */
-let hintUntil=0;
-$('hintBtn').onclick=()=>{if(!nearest()){toast('Здесь всё найдено');return}hintUntil=performance.now()+3500};
-function nearest(){const v=look();let best=null,ba=9;for(const g of inRoom(room)){if(g.found)continue;const a=v.angleTo(dirOf(g.yaw,g.pitch));if(a<ba){ba=a;best=g}}return best&&{g:best,a:ba}}
-
-/* касания: осмотр пальцем на компьютере и сбор подарков */
-const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let down=null;
-canvas.addEventListener('pointerdown',e=>{if(mode==='menu')return;down={x:e.clientX,y:e.clientY,yaw:drag.yaw,pitch:drag.pitch,moved:false}});
-addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-down.x,dy=e.clientY-down.y;if(Math.hypot(dx,dy)>8)down.moved=true;
-  if(!haveOri&&down.moved){drag.yaw=down.yaw+dx*.005;drag.pitch=Math.max(-1.3,Math.min(1.3,down.pitch+dy*.005))}});
-addEventListener('pointerup',e=>{const d=down;down=null;if(!d||d.moved||mode!=='play')return;
-  const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera);
-  const vis=[...objs.values()].filter(o=>o.visible&&!o.userData.going);
-  const hit=ray.intersectObjects(vis,true)[0];if(!hit)return;let o=hit.object;while(o.parent!==layer)o=o.parent;collect(o)});
-addEventListener('pointercancel',()=>{down=null});
-function collect(o){
-  const g=data.gifts.find(x=>x.id===o.userData.id);if(!g||g.found)return;
-  g.found=true;save();o.userData.going=performance.now();chime();burst(o.position.clone().add(new THREE.Vector3(0,o.userData.h,0)));
-  counter();roomsUI();
-  if(!left()){setTimeout(win,1500);return}
-  if(!inRoom(room).some(x=>!x.found)){const rest=[...new Set(data.gifts.filter(x=>!x.found).map(x=>data.rooms[x.room]))];setTimeout(()=>toast(`В этой комнате всё найдено! Ищи дальше: ${rest.join(', ')}`,4000),900)}
-  else toast(`Нашёл! Осталось ${left()}`,1800);
+/* ---------- прятки ---------- */
+$('gifts').addEventListener('click',e=>{const b=e.target.closest('.g');if(!b)return;cur=+b.dataset.i;for(const x of document.querySelectorAll('.g'))x.setAttribute('aria-pressed',x===b)});
+function hideHere(){
+  if(!reticle.visible){toast('Наведи камеру на пол или стол, пока не появится кольцо');return}
+  const o=makeGift(cur);o.position.copy(hitPos);
+  o.rotation.y=Math.atan2(camPos.x-hitPos.x,camPos.z-hitPos.z)+(Math.random()-.5)*.8;
+  o.userData.baseY=hitPos.y;o.userData.ph=Math.random()*W;o.userData.t0=performance.now();
+  world.add(o);gifts.push({o,found:false,shown:true});ping();counter();
+  tip(gifts.length===1?'Отлично! Прячь дальше по всему дому. Когда закончишь, нажми «Готово — играем!»':`Спрятано ${gifts.length} ${plural(gifts.length,'подарок','подарка','подарков')}`,4000);
 }
-function win(){mode='win';$('hud').hidden=true;$('cross').setAttribute('hidden','');$('win').hidden=false;fanfare();for(let i=0;i<3;i++)setTimeout(()=>burstScreen(),i*500)}
-function burstScreen(){const p=new THREE.Vector3(0,0,-1.5).applyQuaternion(camera.quaternion);burst(p,90)}
+$('place').onclick=hideHere;
+$('undo').onclick=()=>{const g=gifts.pop();if(!g){toast('Пока нечего убирать');return}world.remove(g.o);counter()};
+$('go').onclick=()=>{if(!gifts.length)return;startPlay();tip('Отдай телефон детям! Подарки спрятаны по дому — подходите ближе, и они появятся. Нажмите на подарок, чтобы забрать.',7000)};
+function startPlay(){for(const g of gifts){g.found=false;g.shown=false;g.going=0;g.o.visible=false;g.o.scale.setScalar(1);g.o.position.y=g.o.userData.baseY;world.add(g.o)}
+  reticle.visible=false;setPhase('play');ping()}
+$('again').onclick=()=>{startPlay();tip('Играем ещё раз!',3000)};
+$('rehide').onclick=()=>{for(const g of gifts)world.remove(g.o);gifts.length=0;setPhase('hide');tip('Прячь подарки заново',3000)};
+$('hintBtn').onclick=()=>{if(!nearest()){toast('Все подарки найдены');return}hintUntil=performance.now()+2500;toast('Смотри — он светится!',1800)};
 
-/* ---------- снег ---------- */
+/* ---------- нажатия ---------- */
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+$('ui').addEventListener('beforexrselect',e=>e.preventDefault());
+let downXY=null;
+$('ui').addEventListener('pointerdown',e=>{downXY=e.target===$('ui')?[e.clientX,e.clientY]:null});
+$('ui').addEventListener('pointerup',e=>{
+  if(!downXY||e.target!==$('ui'))return;const [x,y]=downXY;downXY=null;if(Math.hypot(e.clientX-x,e.clientY-y)>12)return;
+  const xc=renderer.xr.getCamera(),c0=xc.cameras&&xc.cameras[0]||xc;
+  ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
+  const v=new THREE.Vector3(ndc.x,ndc.y,.5).applyMatrix4(tmpM.copy(c0.projectionMatrix).invert());
+  ray.ray.origin.copy(camPos);ray.ray.direction.copy(v).transformDirection(xc.matrixWorld);
+  if(phase==='play')tryCollect();else if(phase==='hide')hideHere();
+});
+function onSelect(e){
+  if(overlay)return;
+  const pose=e.frame.getPose(e.inputSource.targetRaySpace,renderer.xr.getReferenceSpace());if(!pose)return;
+  tmpM.fromArray(pose.transform.matrix);ray.ray.origin.setFromMatrixPosition(tmpM);ray.ray.direction.set(0,0,-1).transformDirection(tmpM);
+  if(phase==='play')tryCollect();else if(phase==='hide')hideHere();
+}
+function tryCollect(){
+  const vis=gifts.filter(g=>!g.found&&g.o.visible).map(g=>g.o);
+  const h=ray.intersectObjects(vis,true)[0];if(!h)return;let o=h.object;while(o.parent!==world)o=o.parent;
+  const g=gifts.find(x=>x.o===o);if(!g||g.found)return;
+  g.found=true;g.going=performance.now();chime();burst(o.position.clone().add(new THREE.Vector3(0,o.userData.h,0)));counter();
+  if(!left())setTimeout(win,1400);else toast(`Нашёл! Осталось ${left()}`,1800);
+}
+function win(){setPhase('win');fanfare();for(let i=0;i<3;i++)setTimeout(()=>burst(new THREE.Vector3(0,0,-1.2).applyQuaternion(renderer.xr.getCamera().quaternion).add(camPos),90),i*500)}
+function nearest(){let best=null,bd=1e9;for(const g of gifts){if(g.found)continue;const d=g.o.position.distanceTo(camPos);if(d<bd){bd=d;best=g}}return best&&{g:best,d:bd}}
+
+/* ---------- снег (меню) ---------- */
 const sc=$('snow'),sx=sc.getContext('2d'),flakes=[];
-function snowResize(){sc.width=innerWidth*Math.min(devicePixelRatio,2);sc.height=innerHeight*Math.min(devicePixelRatio,2);
-  flakes.length=0;for(let i=0;i<90;i++)flakes.push({x:Math.random(),y:Math.random(),r:1+Math.random()*3,s:.02+Math.random()*.05,w:Math.random()*W})}
-function snow(dt){
-  const on=mode==='menu'||mode==='win';sc.style.display=on?'block':'none';if(!on)return;
+function snowResize(){const k=Math.min(devicePixelRatio,2);sc.width=innerWidth*k;sc.height=innerHeight*k;flakes.length=0;
+  for(let i=0;i<90;i++)flakes.push({x:Math.random(),y:Math.random(),r:1+Math.random()*3,s:.02+Math.random()*.05,w:Math.random()*W})}
+function snow(dt){const on=phase==='menu';sc.style.display=on?'block':'none';if(!on)return;
   const w=sc.width,h=sc.height,k=Math.min(devicePixelRatio,2);sx.clearRect(0,0,w,h);sx.fillStyle='rgba(255,255,255,.85)';
-  for(const f of flakes){if(!still){f.y+=f.s*dt;f.w+=dt;if(f.y>1.02){f.y=-.02;f.x=Math.random()}}sx.beginPath();sx.arc((f.x+Math.sin(f.w)*.01)*w,f.y*h,f.r*k,0,W);sx.fill()}
-}
-
-/* витрина в меню */
-{const items=[[0,-.36,0,.4],[3,0,-.15,-.3],[1,.36,0,.7],[5,-.17,.3,.2],[7,.2,.32,-.6]];
-  for(const[i,x,z,r]of items){const o=makeGift(i);o.position.set(x,0,z);o.rotation.y=r;show.add(o)}}
+  for(const f of flakes){if(!still){f.y+=f.s*dt;f.w+=dt;if(f.y>1.02){f.y=-.02;f.x=Math.random()}}sx.beginPath();sx.arc((f.x+Math.sin(f.w)*.01)*w,f.y*h,f.r*k,0,W);sx.fill()}}
 
 /* ---------- цикл ---------- */
 const easeBack=t=>{const c=1.7;return 1+(c+1)*(t-1)**3+c*(t-1)**2};
 let prev=performance.now();
-renderer.setAnimationLoop(now=>{
+renderer.setAnimationLoop((now,frame)=>{
   const dt=Math.min(.05,(now-prev)/1000);prev=now;
-  if(mode==='menu'){camera.position.set(0,.75,2.3);camera.lookAt(0,-.38,0);if(!still)show.rotation.y+=dt*.25}
-  else if(mode!=='win')orient();
-  applyLight();
-  if(mode==='play'){
-    const v=look();
-    for(const o of objs.values()){const g=data.gifts.find(x=>x.id===o.userData.id);if(!g)continue;
-      if(o.userData.going){const t=(now-o.userData.going)/900;if(t>=1){layer.remove(o);objs.delete(g.id);continue}
-        o.position.y=o.userData.baseY+t*.5;o.rotation.y+=dt*10;o.scale.setScalar(Math.max(.001,1-t));continue}
-      if(!o.visible&&v.angleTo(o.position.clone().normalize())<24*D2R){o.visible=true;o.userData.t0=now;ping();burst(o.position.clone().add(new THREE.Vector3(0,o.userData.h*.6,0)),24,true)}
-      if(o.visible){const t=Math.min(1,(now-o.userData.t0)/600);o.scale.setScalar(Math.max(.001,easeBack(t)));
-        if(!still)o.position.y=o.userData.baseY+Math.abs(Math.sin(now/420+o.userData.ph))*.03}}
-    const n=nearest(),hf=$('heatFill'),ht=$('heatTxt');
-    if(!n){ht.textContent='В этой комнате всё найдено';hf.style.width='100%';hf.style.background='#f4c34d'}
-    else{const a=n.a/D2R,heat=Math.max(0,1-a/120);hf.style.width=(heat*100).toFixed(0)+'%';
-      const [txt,col]=a>75?['Холодно','#5aa9ff']:a>45?['Прохладно','#8fd3ff']:a>25?['Теплее','#ffb347']:a>12?['Горячо!','#ff6a3d']:['Вот он! Нажми на подарок','#ff2d55'];
-      ht.textContent=txt;hf.style.background=col}
-    const ar=$('arrow');
-    if(n&&now<hintUntil){const p=dirOf(n.g.yaw,n.g.pitch).applyQuaternion(camera.quaternion.clone().invert());
-      ar.style.opacity=1;ar.style.transform=`rotate(${Math.atan2(p.x,p.y)}rad)`}else ar.style.opacity=0;
+  if(!renderer.xr.isPresenting){camera.position.set(0,.75,2.3);camera.lookAt(0,-.38,0);if(!still)show.rotation.y+=dt*.25}
+  else{
+    camPos.setFromMatrixPosition(renderer.xr.getCamera().matrixWorld);
+    if(frame&&hitSrc&&phase==='hide'){const res=frame.getHitTestResults(hitSrc);let ok=false;
+      if(res.length){const pose=res[0].getPose(renderer.xr.getReferenceSpace());
+        if(pose){tmpM.fromArray(pose.transform.matrix);up.set(0,1,0).applyQuaternion(q.setFromRotationMatrix(tmpM));
+          if(up.y>.75){ok=true;reticle.matrix.copy(tmpM);hitPos.setFromMatrixPosition(tmpM)}}}
+      reticle.visible=ok}
+    else reticle.visible=false;
+    for(const g of gifts){const o=g.o;
+      if(g.going){const t=(now-g.going)/900;if(t>=1){o.visible=false;g.going=0;continue}o.position.y=o.userData.baseY+t*.5;o.rotation.y+=dt*10;o.scale.setScalar(Math.max(.001,1-t));continue}
+      if(g.found)continue;
+      if(phase==='play'){const d=o.position.distanceTo(camPos),near=d<2.3,hint=now<hintUntil&&nearest()?.g===g;
+        if(near&&!g.shown){g.shown=true;o.userData.t0=now;ping();burst(o.position.clone().add(new THREE.Vector3(0,o.userData.h*.6,0)),24,true)}
+        o.visible=g.shown||hint;
+        if(hint&&!g.shown)o.scale.setScalar(1);}
+      if(o.visible&&o.userData.t0){const t=Math.min(1,(now-o.userData.t0)/600);o.scale.setScalar(Math.max(.001,easeBack(t)));if(t>=1)o.userData.t0=0}
+      if(phase==='play'&&o.visible&&!still)o.position.y=o.userData.baseY+Math.abs(Math.sin(now/420+o.userData.ph))*.03;
+    }
+    if(phase==='play'){const n=nearest(),hf=$('heatFill'),ht=$('heatTxt');
+      if(!n){ht.textContent='Все подарки найдены!';hf.style.width='100%';hf.style.background='#f4c34d'}
+      else{const d=n.d,heat=Math.max(0,1-d/10);hf.style.width=(heat*100).toFixed(0)+'%';
+        const [txt,col]=d>7?['Холодно','#5aa9ff']:d>4?['Прохладно','#8fd3ff']:d>2.3?['Теплее','#ffb347']:d>1.1?['Горячо! Он рядом','#ff6a3d']:['Совсем близко! Нажми на подарок','#ff2d55'];
+        ht.textContent=txt;hf.style.background=col}}
   }
-  for(let i=parts.length-1;i>=0;i--){const m=parts[i],u=m.userData;u.life-=dt;u.v.y-=4.5*dt;m.position.addScaledVector(u.v,dt);m.rotation.x+=dt*6;m.rotation.y+=dt*4;
-    if(u.life<=0){scene.remove(m);parts.splice(i,1)}}
+  for(let i=parts.length-1;i>=0;i--){const m=parts[i],u=m.userData;u.life-=dt;u.v.y-=4.5*dt;m.position.addScaledVector(u.v,dt);m.rotation.x+=dt*6;m.rotation.y+=dt*4;if(u.life<=0){scene.remove(m);parts.splice(i,1)}}
   snow(dt);
   renderer.render(scene,camera);
 });
-resize();summary();
+resize();
 }
 </script>
 </body>
