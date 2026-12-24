@@ -37,7 +37,7 @@ button:disabled{opacity:.45}
 <canvas id="c"></canvas>
 <section id="menu" class="scr">
   <h1>Охота за<br><span>подарками</span></h1>
-  <p>Папа расставляет подарки по дому прямо через камеру, а потом отдаёт телефон детям. Подарок засчитывается, когда по нему нажали пальцем.</p>
+  <p>Сначала включается камера: ходи по квартире и расставляй подарки. Когда всё готово, нажми «Готово — играем!» и отдай телефон детям. Подарок засчитывается, когда по нему нажали пальцем.</p>
   <button id="start" class="big">Начать</button>
   <a id="clip" class="btn big" hidden>Открыть AR на iPhone</a>
   <p id="note" class="note">Не выходи из камеры, пока игра не закончится: если её закрыть, подарки пропадут.</p>
@@ -259,7 +259,7 @@ $('start').onclick=async()=>{
   document.body.classList.add('ar');$('menu').hidden=true;$('ui').hidden=false;
   scene.background=null;show.visible=false;
   setPhase('hide');
-  tip(overlay?'Медленно поводи телефоном над полом. Когда появится кольцо — выбери подарок и нажми «Спрятать здесь».':'Наведи кольцо на пол или стол и коснись экрана, чтобы спрятать подарок.');
+  tip(overlay?'Ходи по квартире и прячь подарки: наведи кольцо на пол или стол, выбери подарок и нажми «Спрятать здесь». Чтобы убрать подарок, наведи на него и нажми «Убрать».':'Наведи кольцо на пол или стол и коснись экрана, чтобы спрятать подарок.');
 };
 function onEnd(){
   session=null;hitSrc=null;document.body.classList.remove('ar');$('ui').hidden=true;$('menu').hidden=false;
@@ -278,7 +278,14 @@ function hideHere(){
   tip(gifts.length===1?'Отлично! Прячь дальше по всему дому. Когда закончишь, нажми «Готово — играем!»':`Спрятано ${gifts.length} ${plural(gifts.length,'подарок','подарка','подарков')}`,4000);
 }
 $('place').onclick=hideHere;
-$('undo').onclick=()=>{const g=gifts.pop();if(!g){toast('Пока нечего убирать');return}world.remove(g.o);counter()};
+$('undo').onclick=()=>{
+  if(!gifts.length){toast('Пока нечего убирать');return}
+  const xc=renderer.xr.getCamera();ray.ray.origin.copy(camPos);ray.ray.direction.set(0,0,-1).transformDirection(xc.matrixWorld);
+  let g=null;const h=ray.intersectObjects(gifts.map(x=>x.o),true)[0];
+  if(h){let o=h.object;while(o.parent!==world)o=o.parent;g=gifts.find(x=>x.o===o)}
+  if(!g&&reticle.visible){let bd=.7;for(const x of gifts){const d=x.o.position.distanceTo(hitPos);if(d<bd){bd=d;g=x}}}
+  if(!g)g=gifts[gifts.length-1];
+  gifts.splice(gifts.indexOf(g),1);world.remove(g.o);counter();toast('Подарок убран',1400)};
 $('go').onclick=()=>{if(!gifts.length)return;startPlay();tip('Отдай телефон детям! Подарки спрятаны по дому — подходите ближе, и они появятся. Нажмите на подарок, чтобы забрать.',7000)};
 function startPlay(){for(const g of gifts){g.found=false;g.shown=false;g.going=0;g.o.visible=false;g.o.scale.setScalar(1);g.o.position.y=g.o.userData.baseY;world.add(g.o)}
   reticle.visible=false;setPhase('play');ping()}
@@ -297,7 +304,7 @@ $('ui').addEventListener('pointerup',e=>{
   ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
   const v=new THREE.Vector3(ndc.x,ndc.y,.5).applyMatrix4(tmpM.copy(c0.projectionMatrix).invert());
   ray.ray.origin.copy(camPos);ray.ray.direction.copy(v).transformDirection(xc.matrixWorld);
-  if(phase==='play')tryCollect();else if(phase==='hide')hideHere();
+  if(phase==='play')tryCollect();else if(phase==='hide'){if(ray.intersectObjects(gifts.map(x=>x.o),true).length){toast('Чтобы убрать подарок, наведи на него и нажми «Убрать»',2200);return}hideHere()}
 });
 function onSelect(e){
   if(overlay)return;
